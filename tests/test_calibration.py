@@ -37,6 +37,9 @@ def test_gate_rejects_impossible_threshold():
     raise AssertionError("a threshold above 1 must be rejected")
 
 
-def test_missing_calibration_file_falls_back_safely(tmp_path):
-    settings = CalibrationSettings.load(tmp_path / "missing.json")
-    assert settings.temperature == 1.0 and settings.threshold < 1e-6 and "not found" in settings.fitted_on
+def test_missing_calibration_file_is_an_error_not_a_silent_fallback(tmp_path):
+    try:
+        CalibrationSettings.load(tmp_path / "missing.json")
+    except FileNotFoundError:
+        return
+    raise AssertionError("a missing calibration.json must not fall back to an uncalibrated, never-abstaining setting")

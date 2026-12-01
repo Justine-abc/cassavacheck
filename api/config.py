@@ -31,4 +31,5 @@ CLASS_LONG_NAMES = {
 # and one diagnosis took 4 to 9 s. One thread: about 0.5 s under a 10% CPU cap (docs/testing/README.md).
 TORCH_THREADS = int(os.environ.get("CASSACHECK_TORCH_THREADS", "1"))
 ACCEPTED_IMAGE_TYPES = {"image/jpeg", "image/png"}
+SEASONS = {"A", "B", "C"}  # crop seasons offered on the diagnose page (api/static/app.js); anything else is refused
 MAX_IMAGE_BYTES = 10 * 1024 * 1024

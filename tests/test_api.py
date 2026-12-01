@@ -102,3 +102,19 @@ def test_officer_log_is_closed_when_no_code_is_set(monkeypatch):
 def test_farmer_pages_do_not_link_to_the_officer_view():
     for path in ("/", "/result", "/diseases"):
         assert 'href="/officer"' not in client.get(path).text
+
+
+@pytest.mark.skipif(not config.WEIGHTS_PATH.exists(), reason="model weights not present")
+def test_unknown_district_or_season_is_refused_before_anything_is_stored():
+    before = len(client.get("/log", headers=OFFICER, params={"limit": 200}).json())
+    for data in ({"district": "Atlantis", "season": "A"}, {"district": "Nyanza", "season": "Z"}):
+        response = client.post("/diagnose", data=data, files={"image": ("leaf.jpg", green_leaf_jpeg(), "image/jpeg")})
+        assert response.status_code == 422
+    assert len(client.get("/log", headers=OFFICER, params={"limit": 200}).json()) == before
+
+
+def test_service_refuses_to_diagnose_without_calibration(monkeypatch):
+    import api.main as main
+    monkeypatch.setattr(main, "settings", None)
+    response = client.post("/diagnose", files={"image": ("leaf.jpg", green_leaf_jpeg(), "image/jpeg")})
+    assert response.status_code == 503

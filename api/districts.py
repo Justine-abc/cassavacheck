@@ -14,6 +14,14 @@ RWANDA_DISTRICTS = {
 }
 
 
+KNOWN_DISTRICTS = frozenset(name for names in RWANDA_DISTRICTS.values() for name in names)
+
+
+def is_known_district(name: str) -> bool:
+    """True only for one of the 30 district names offered in the picker; anything else is refused before it is stored."""
+    return name in KNOWN_DISTRICTS
+
+
 @dataclass(frozen=True)
 class DistrictPrevalence:
     """One district row of the 2019 national survey (Nyirakanani et al., 2021, Table 1): the share of examined plants

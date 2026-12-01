@@ -57,10 +57,11 @@ class CalibrationSettings:
 
     @classmethod
     def load(cls, path: Path) -> "CalibrationSettings":
-        """Read the frozen values written by notebook 04. If the file is missing, fall back to an uncalibrated, never-abstaining
-        configuration and say so, so a developer notices rather than silently getting different behaviour."""
+        """Read the frozen values written by notebook 04b. There is no fallback: without the frozen temperature and threshold
+        the service would answer every photo with uncalibrated confidence, so a missing file is an error and the API refuses
+        to diagnose (see api/main.py)."""
         if not path.exists():
-            return cls(temperature=1.0, threshold=1e-9, target_coverage=1.0, fitted_on="none: calibration.json not found")
+            raise FileNotFoundError(f"{path} not found: the frozen temperature and threshold are required")
         raw = json.loads(path.read_text(encoding="utf-8"))
         return cls(temperature=float(raw["temperature"]), threshold=float(raw["threshold"]),
                    target_coverage=float(raw.get("target_coverage", 0.8)), fitted_on=str(raw.get("fitted_on", "unknown")))

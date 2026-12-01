@@ -18,7 +18,7 @@ from api import config
 from api.advice import AdvisoryService
 from api.calibration import AbstentionGate, CalibrationSettings, Calibrator
 from api.classifier import MobileNetV3Classifier
-from api.districts import DistrictRepository
+from api.districts import DistrictRepository, is_known_district
 from api.leaf_check import LeafCheck
 from api.log_store import CASE_STATUSES, DiagnosisLog
 from api.referral import normalise_rwanda_phone, officer_note_problem
@@ -31,20 +31,26 @@ torch.set_num_threads(config.TORCH_THREADS)
 
 # Built once at start-up; each object has one responsibility and can be swapped (another backbone, PostgreSQL log) without touching routes.
 classifier = MobileNetV3Classifier(config.WEIGHTS_PATH)
-settings = CalibrationSettings.load(config.CALIBRATION_PATH)
-calibrator = Calibrator(settings.temperature)
-gate = AbstentionGate(settings.threshold)
+try:
+    settings = CalibrationSettings.load(config.CALIBRATION_PATH)
+except FileNotFoundError:
+    settings = None  # no frozen temperature and threshold: /diagnose refuses (503) instead of answering uncalibrated
+calibrator = Calibrator(settings.temperature) if settings else None
+gate = AbstentionGate(settings.threshold) if settings else None
 leaf_check = LeafCheck.load(config.LEAF_CHECK_PATH)
 advisory = AdvisoryService()
 districts = DistrictRepository(config.DISTRICT_TABLE_PATH)
 log = DiagnosisLog(config.LOG_DATABASE_PATH, config.DATABASE_URL)
-MODEL_VERSION = f"{classifier.name}:{config.WEIGHTS_PATH.name}:T{settings.temperature}:tau{settings.threshold}"
+MODEL_VERSION = (f"{classifier.name}:{config.WEIGHTS_PATH.name}:T{settings.temperature}:tau{settings.threshold}"
+                 if settings else f"{classifier.name}:{config.WEIGHTS_PATH.name}:uncalibrated")
 
 
 @app.get("/health")
 def health():
     return {"status": "ok", "weights_loaded": classifier.weights_loaded, "classes": config.CLASS_NAMES,
-            "temperature": settings.temperature, "threshold": settings.threshold, "calibration_fitted_on": settings.fitted_on,
+            "calibration_loaded": settings is not None,
+            "temperature": settings.temperature if settings else None, "threshold": settings.threshold if settings else None,
+            "calibration_fitted_on": settings.fitted_on if settings else "calibration.json not found: diagnosis refused",
             "min_plant_fraction": leaf_check.min_plant_fraction, "leaf_check_fitted_on": leaf_check.fitted_on}
 
 
@@ -84,6 +90,14 @@ async def diagnose(image: UploadFile = File(...), district: str | None = Form(de
         raise HTTPException(status_code=415, detail="Upload a JPEG or PNG photograph")
     if not classifier.weights_loaded:
         raise HTTPException(status_code=503, detail="Model weights not found in models/; run notebook 02 first")
+    if settings is None:
+        raise HTTPException(status_code=503, detail="Calibration file not found in models/; the service does not diagnose without its frozen temperature and threshold")
+    district = district or None
+    season = season or None
+    if district is not None and not is_known_district(district):
+        raise HTTPException(status_code=422, detail="Unknown district: choose one from the list")
+    if season is not None and season not in config.SEASONS:
+        raise HTTPException(status_code=422, detail="Unknown season: choose A, B or C")
     raw_bytes = await image.read()
     if len(raw_bytes) > config.MAX_IMAGE_BYTES:
         raise HTTPException(status_code=413, detail="Image larger than 10 MB")
