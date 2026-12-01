@@ -48,6 +48,8 @@ The technical report describes the system at commit `d32ad17`. These additions c
 - **Privacy policy page.** `/privacy` states what the app keeps and never keeps, who can see it, how long it is kept and its known limits, each line matching the code (`tests/test_privacy.py` ties the retention period and the limits to it). The Kinyarwanda version is a draft to be checked.
 - **Check code kept out of web addresses.** "My case" sends the case number and check code in the body of a `POST /case` request, so the code never appears in the address bar, the browser history or the server's request log.
 
+- **Changes after the report and defence feedback (commit `f367d45`).** If `models/calibration.json` is missing, the service now refuses to diagnose (HTTP 503) instead of falling back to an uncalibrated setting that never says "not sure". The district and season are checked on the server against the 30 districts and seasons A, B and C before anything is stored; anything else is refused (HTTP 422).
+
 Still future work: individual officer accounts limited to a district (one shared access code today), SMS or USSD updates for phones without internet, a free helpline, and a usability study with farmers and extension officers.
 
 ## Method
@@ -98,10 +100,28 @@ Open http://localhost:8000/. The officer view is at http://localhost:8000/office
 
 The model weights (`models/mobilenetv3_baseline.pt`, 16.3 MB), the calibration values and the leaf check cut-off are in the repository; no download is needed to run the app. The notebooks are written for Google Colab with a T4 GPU and download the data with a Kaggle API token stored as a Colab secret.
 
+## Reproduce the experiments
+
+The notebooks run in Google Colab on a T4 GPU, in this order. Each saves its outputs to Google Drive, and the next one reads them.
+
+| Notebook | What it does | Main output |
+|---|---|---|
+| `01_data_and_split` | Downloads the Makerere data (Kaggle token as a Colab secret), perceptual-hash check, 70/15/15 split, seed 42 | `data/split_v1_seed42.csv` |
+| `02_baseline_train` | First two-epoch MobileNetV3 (earlier demo only) | not used for the final results |
+| `03_multi_seed_training` | MobileNetV3-Large and ResNet-18, five seeds each, 8 epochs, best epoch by validation macro-F1 | checkpoints and validation logits |
+| `04_calibration_abstention` | First calibration on the two-epoch model (technical report) | superseded by 04b |
+| `04b_calibration_internal_test` | Fits the temperature and threshold on the validation fit half (cells 3 and 4), freezes them (cell 5), then reads the internal test once | `models/calibration.json`, `models/mobilenetv3_baseline.pt` |
+| `05_external_test_ccmt` | Frozen models on CCMT (Ghana), four shared classes | external results |
+| `06_leaf_check` | Plant-colour cut-off on the validation fit half | `models/leaf_check.json` |
+| `07_matched_coverage` | Plain softmax with its own validation threshold against CassaCheck | `matched_coverage_comparison.json` |
+| `08_confusion_answered` | Confusion matrices split into answered and "not sure" photos | report Figure 4.11 |
+
+CCMT is on Mendeley Data (doi:10.17632/bwh3zbpkpv.1); notebook 05 expects the cassava folders zipped as `ccmt_cassava_raw.zip` in `MyDrive/cassacheck_data/`.
+
 ## Test and measure
 
 ```bash
-python3 -m pytest --verbose                      # 29 unit and integration tests
+python3 -m pytest --verbose                      # 57 unit and integration tests (29 at commit d32ad17)
 python3 -m scripts.measure_latency --runs 100    # forward-pass latency, one CPU thread
 ```
 
