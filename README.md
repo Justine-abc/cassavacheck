@@ -6,6 +6,7 @@ Cassava leaf disease diagnosis for Rwanda that reports a calibrated confidence a
 |---|---|
 | Live app | https://cassacheck.onrender.com (free plan: the first visit after a quiet period takes up to a minute) |
 | Repository | https://github.com/Justine-abc/cassavacheck |
+| Final report (revised after the defence, December 2026) | https://docs.google.com/document/d/1Nig1gH9DJ0H0SA6lLml7vVyHppmcoG9rVIGtm1f-vKQ/edit?usp=sharing |
 | Technical report | https://docs.google.com/document/d/1vgKi-RFGxIOhqZMwrSjIWANC7bGGATMXlVcnxsnRL3s/edit?usp=sharing (PDF copy in `docs/`) |
 | Walkthrough video (technical report) | https://youtu.be/vphYf2nHZVs?si=BnazzsQD0cSPHhoS |
 | Earlier submissions | See [Earlier submissions](#earlier-submissions) at the end |
